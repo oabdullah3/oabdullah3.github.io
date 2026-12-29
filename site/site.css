@@ -62,7 +62,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:6px}:
 
 /* extracurriculars */
 .passes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin-top:-18px}
-.pass{position:relative;padding-top:48px;transform-origin:50% 0;perspective:1600px}
+.pass{position:relative;height:100%;padding-top:48px;transform-origin:50% 0;perspective:1600px}
 .strap{position:absolute;top:0;left:50%;width:26px;height:54px;margin-left:-13px;background:repeating-linear-gradient(var(--a) 0 14px,var(--b) 14px 28px);clip-path:polygon(0 0,100% 0,100% 86%,50% 100%,0 86%)}
 .strap::after{content:"";position:absolute;left:9px;bottom:0;width:8px;height:18px;background:#fff}
 .inner{display:grid;height:100%;cursor:pointer;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,1.2,.4,1)}.over .inner{transform:rotateY(180deg)}
@@ -101,10 +101,9 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:6px}:
 @media (max-width:1400px){.passes{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px}}
 @media (max-width:760px){.passes{grid-template-columns:minmax(0,480px);justify-content:center;gap:26px}.f .art{min-height:150px}}
 @media (max-width:900px){#bar a:not([aria-current]) span{display:none}#bar a[aria-current] i{display:none}}
-@media (max-width:760px){section{margin-top:84px}#bar{margin-top:56px;padding:14px 0 22px}#bar a{height:36px;padding:0 1.02em;font-size:14px}.gem{width:11px;height:11px;margin:0 5px}:is(#top,#foot){gap:12px}:is(#top,#foot) .cv .lbl{display:none}#index{display:grid;grid-template-columns:repeat(2,max-content);gap:10px 34px}
+@media (max-width:760px){section{margin-top:84px}:is(#top,#foot){gap:12px}:is(#top,#foot) .cv .lbl{display:none}#index{display:grid;grid-template-columns:repeat(2,max-content);gap:10px 34px}
   .schools{grid-template-columns:1fr;gap:2px}.school .logo{width:calc(var(--w)*5px);margin-bottom:18px}.poster{width:238px}.poster .art{height:178px}.poster .logo{width:min(calc(var(--w)*3px),200px)}.panel{padding:12px 16px 22px}.glass{padding:8px 16px 24px}.cart{width:158px;padding-left:8px;padding-right:8px}.cart .t{font-size:13px}
   .f .logo{width:calc(var(--w)*4px)}.cabinet{grid-template-columns:repeat(2,minmax(0,1fr))}.prize{padding:0 8px}.prize b{margin-left:-8px;margin-right:-8px}.playing .show .screen{inset:14px 12px}.head canvas{height:49px;margin-top:-7px;width:auto;object-fit:contain;object-position:left}}
-@media (max-width:379px){#bar a{font-size:12px;padding:0 .95em}}
 @media (max-width:1100px){.schools{grid-template-columns:1fr}.school .t{font-size:min(20px,4vw)}.school>:not(.t){font-size:min(16px,3.6vw)}}
 
 /* the arrow on things that open. It dips now and then, hurries under the cursor and points up once open */
@@ -118,3 +117,25 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:6px}:
 .bit{position:fixed;z-index:60;pointer-events:none}
 .pilot{position:fixed;top:0;right:calc((clamp(16px,4vw,52px) - 34px)/2);z-index:5;width:34px;height:68px;pointer-events:none;image-rendering:pixelated}.playing .pilot{visibility:hidden}@media (max-width:999px){.pilot{display:none}}
 section:focus,#top:focus{outline:0}
+
+/* phones and tablets: cards you swipe, a strip that says where you are, and targets big enough for a thumb */
+.pager{display:none}.leaf{touch-action:pan-y pinch-zoom}
+@media (pointer:coarse),(max-width:760px){
+  .fold>div,.glass{overflow:clip}.stage{overflow-x:clip}
+  .pager{position:sticky;bottom:calc(14px + env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;width:max-content;margin:22px auto 0;background:var(--c);box-shadow:0 -3px var(--c),0 3px var(--b),-3px 0 var(--c),3px 0 var(--c),0 0 0 9px color-mix(in srgb,var(--bg) 70%,transparent)}
+  .pager button{width:52px;height:44px;font:400 18px/1 SpaceNerd,monospace;color:var(--hot);background:none;border:0;cursor:pointer}.pager button:disabled{color:var(--dim);opacity:.45}.pager button:active{color:#fff}
+  .dots{display:flex;gap:9px}.dots i{width:9px;height:9px;background:var(--dim);opacity:.6;transition:.2s}.dots .on{background:var(--hot);opacity:1;scale:1.35}
+}
+@media (max-width:900px){
+  #bar::before{background:linear-gradient(var(--bg) 78%,transparent)}
+  #bar>div{width:100%;max-width:600px}#bar a{flex:1 1 0;justify-content:center;height:48px;padding:0;font-size:15px;--n:12px;margin:0!important}#bar a+a{margin-left:-7px!important}#bar a i{font-size:23px}
+  #bar a[aria-current]{flex:0 0 auto;padding:0 1.5em}.gem{display:none}
+}
+@media (max-width:760px){
+  #bar{margin-top:44px;padding:10px 0 18px}
+  :is(#top,#foot)>:not(.drop),.px{height:38px}#index{gap:4px 34px}#index a{padding:8px 0}
+  .passes{display:flex;justify-content:flex-start;gap:16px;margin:-18px calc(-1*clamp(16px,4vw,52px)) 0;padding:0 7vw 14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x mandatory}.passes::-webkit-scrollbar{display:none}.slot{flex:none;width:min(86vw,440px);scroll-snap-align:center;scroll-snap-stop:always}.nudge,.other{display:none}
+  #extracurriculars .pager{position:static;margin-top:12px}
+}
+@media (min-width:761px){#extracurriculars .pager{display:none}}
+@media (max-width:379px){#bar a{font-size:13px}#bar a[aria-current]{padding:0 1.2em}}

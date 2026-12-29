@@ -16,6 +16,30 @@ function actions(it, ...more) { // the same links the terminal lists under each 
   a.append(...more); return a;
 }
 
+/* ---------- on a phone: swipe a card for the next one. The strip under it shows where you are ---------- */
+function pager(list, go) {
+  const nav = el('nav', 'pager'), arrow = (d, icon) => { const b = el('button', '', ic(icon)); b.type = 'button'; b.onclick = () => go(nav.at + d, d); return b; }, l = arrow(-1, 0xf053), r = arrow(1, 0xf054), dots = el('span', 'dots', '<i></i>'.repeat(list.length));
+  nav.setAttribute('aria-label', 'Previous and next'); nav.append(l, dots, r);
+  nav.set = k => { nav.at = k; [...dots.children].forEach((d, i) => d.classList.toggle('on', i === k)); [[l, -1, 'Previous: '], [r, 1, 'Next: ']].forEach(([b, d, t]) => { const to = list[k + d]; b.disabled = !to; b.setAttribute('aria-label', to ? t + to.name : 'No more'); }); return nav; };
+  return nav;
+}
+const slideIn = (leaf, d) => { if (d && !REDUCED) leaf.animate([{ transform: `translateX(${d * 70}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' }); };
+const topOf = e => { const y = e.getBoundingClientRect().top; if (y < 84) scrollBy({ top: y - 96, behavior: calm }); }; // a new card is read from its start
+function swipe(zone, list, now, go) { // now: the open card's id, or nothing
+  let p = null; const at = () => list.findIndex(x => x.id === now());
+  const back = () => { const { leaf } = p; p = null; leaf.style.transition = 'transform .25s cubic-bezier(.16,1,.3,1)'; leaf.style.transform = ''; };
+  zone.addEventListener('pointerdown', e => { p = null; const leaf = $('.leaf', zone); if (e.pointerType !== 'mouse' && e.isPrimary && leaf && at() >= 0 && !e.target.closest('.pager')) p = { leaf, x: e.clientX, t: e.timeStamp, dx: 0 }; });
+  zone.addEventListener('pointermove', e => {
+    if (!p || !e.isPrimary) return; p.dx = e.clientX - p.x; if (!p.on) { if (Math.abs(p.dx) < 10) return; p.on = true; zone.setPointerCapture(e.pointerId); }
+    p.to = list[at() - Math.sign(p.dx)]; p.leaf.style.transition = 'none'; p.leaf.style.transform = `translateX(${p.to ? p.dx : p.dx / 5}px)`; // the first and last card only give a little
+  });
+  zone.addEventListener('pointerup', e => {
+    if (!p?.on) { p = null; return; } const far = Math.abs(p.dx), d = -Math.sign(p.dx); if (!p.to || far < 70 && !(far > 28 && far / (e.timeStamp - p.t) > .35)) return back();
+    const { leaf, to } = p; p = null; if (REDUCED) return go(to.id, d); leaf.style.transition = 'transform .14s ease-in,opacity .14s'; leaf.style.transform = `translateX(${-d * zone.clientWidth * .7}px)`; leaf.style.opacity = 0; setTimeout(() => go(to.id, d), 130);
+  });
+  zone.addEventListener('pointercancel', () => { if (p?.on) back(); p = null; });
+}
+
 /* ---------- header ---------- */
 function tools(nav) { // the row of buttons in the header, and again in the footer
   nav.innerHTML = [['email', 0xf0e0, 'email'], ['linkedin', 0xf08c, 'LinkedIn'], ['github', 0xf09b, 'GitHub']].map(([k, i, n]) => `<a href="${O.links[k]}"${k === 'email' ? '' : ' target="_blank" rel="noopener"'} aria-label="${n}"><i>${ic(i)}</i><span class="lbl">${n}</span></a>`).join('') +
@@ -39,18 +63,20 @@ addEventListener('scroll', spy, { passive: true });
 
 /* ---------- education: big logos, and the one you pick moves into place ---------- */
 const school = $('#education').appendChild(el('div', 'stage'));
-function schools(open, first) {
+let atSchool = null;
+function schools(open, first, d) { // d: came by swiping, from the right (1) or the left (-1)
+  atSchool = open;
   const change = () => {
     school.innerHTML = '';
     if (!open) { const w = el('div', 'schools'); O.education.forEach(it => { const b = el('button', 'school'); b.type = 'button'; const c = logo(it, first); c.style.viewTransitionName = 'logo-' + it.id;
       b.append(c, el('span', 't', esc(it.name)), el('span', 'r', it.role), el('span', 'win', it.win), el('span', 'dim', when(it)), more()); b.onclick = () => schools(it.id); w.append(b); }); school.append(w); if (first) Alive.enter($$('.school', w)); return; }
     const it = O.education.find(e => e.id === open), rest = O.education.filter(e => e !== it), box = card(it); $('canvas', box).style.viewTransitionName = 'logo-' + it.id;
     const others = rest.map(x => { const o = btn(0, esc(x.name), () => schools(x.id), 'other'), c = logo(x, false, true); c.style.viewTransitionName = 'logo-' + x.id; o.prepend(c); return o; });
-    school.append(box, actions(it, ...others, btn(0xf060, 'all schools', () => schools(null))));
+    const leaf = el('div', 'leaf'); leaf.append(box, actions(it, ...others, btn(0xf060, 'all schools', () => schools(null)))); school.append(leaf, pager(O.education, (k, d) => schools(O.education[k].id, false, d)).set(O.education.indexOf(it))); slideIn(leaf, d);
   };
-  if (!document.startViewTransition || REDUCED || first) change(); else document.startViewTransition(change).finished.then(() => bring(school));
+  if (d) { change(); topOf(school); } else if (!document.startViewTransition || REDUCED || first) change(); else document.startViewTransition(change).finished.then(() => bring(school));
 }
-schools(null, true);
+schools(null, true); swipe(school, O.education, () => atSchool, (id, d) => schools(id, false, d));
 
 /* ---------- work: a row of posters, and the details unfold underneath ---------- */
 const reel = $('#work').appendChild(el('div', 'reel')), row = el('ul', 'row'), fold = $('#work').appendChild(el('div', 'fold', '<div><div class="panel"></div></div>')), panel = $('.panel', fold);
@@ -60,21 +86,24 @@ const nudge = d => { const b = el('button', 'nudge ' + (d < 0 ? 'l' : 'r'), ic(d
 reel.append(nudge(-1), row, nudge(1));
 const edges = () => { reel.classList.toggle('atl', row.scrollLeft < 4); reel.classList.toggle('atr', row.scrollLeft > row.scrollWidth - row.clientWidth - 4); if (job) { const p = $(`[data-id=${job}]`, row).getBoundingClientRect(), f = panel.getBoundingClientRect(); panel.style.setProperty('--at', Math.max(20, Math.min(f.width - 20, p.left + p.width / 2 - f.left)) + 'px'); } };
 row.addEventListener('scroll', edges, { passive: true });
-function openJob(id) {
+function openJob(id, d) {
   job = id; $$('.poster', row).forEach(p => p.setAttribute('aria-expanded', p.dataset.id === id)); reel.classList.toggle('open', !!id); fold.classList.toggle('open', !!id); fold.inert = !id;
-  if (!id) return; const it = O.work.find(w => w.id === id); panel.innerHTML = ''; panel.append(card(it), actions(it, btn(0xf00d, 'close', () => { openJob(null); $(`[data-id=${id}]`, row).focus({ preventScroll: true }); })));
-  $(`[data-id=${id}]`, row).scrollIntoView({ behavior: calm, inline: 'center', block: 'nearest' }); edges(); setTimeout(() => { edges(); const r = reel.getBoundingClientRect(); if (r.top < 84 || panel.getBoundingClientRect().bottom > innerHeight) scrollBy({ top: r.top - 92, behavior: calm }); }, REDUCED ? 0 : 380);
+  if (!id) return; const it = O.work.find(w => w.id === id); panel.innerHTML = ''; const leaf = el('div', 'leaf'), p = $(`[data-id=${id}]`, row); leaf.append(card(it), actions(it, btn(0xf00d, 'close', () => { openJob(null); p.focus({ preventScroll: true }); }))); panel.append(leaf, pager(O.work, (k, d) => openJob(O.work[k].id, d)).set(O.work.indexOf(it)));
+  if (d) { const r = p.getBoundingClientRect(); row.scrollBy({ left: r.left + r.width / 2 - innerWidth / 2, behavior: calm }); edges(); slideIn(leaf, d); topOf(panel); return; }
+  p.scrollIntoView({ behavior: calm, inline: 'center', block: 'nearest' }); edges(); setTimeout(() => { edges(); const r = reel.getBoundingClientRect(); if (r.top < 84 || panel.getBoundingClientRect().bottom > innerHeight) scrollBy({ top: r.top - 92, behavior: calm }); }, REDUCED ? 0 : 380);
 }
-fold.inert = true;
+fold.inert = true; swipe(panel, O.work, () => job, openJob);
 
 /* ---------- projects: cartridges, and a screen to plug them into ---------- */
 const deck = $('#projects').appendChild(el('div', 'deck')), carts = deck.appendChild(el('div', 'carts')), tv = deck.appendChild(el('div', 'screen', '<div class="bar"><span></span><span class="yr"></span></div><div class="glass"></div>')), glass = $('.glass', tv);
 O.projects.forEach(it => { const b = el('button', 'cart'); b.type = 'button'; b.dataset.id = it.id; const s = el('span', 'label'); s.append(logo(it, false, true)); b.append(s, el('span', 't', esc(it.name))); b.onclick = () => plug(it); carts.append(b); });
-function plug(it, quiet) {
+let inTV = null;
+function plug(it, quiet, d) {
+  inTV = it.id;
   $$('.cart', carts).forEach(c => c.setAttribute('aria-pressed', c.dataset.id === it.id)); $('.bar span', tv).textContent = it.id; $('.yr', tv).textContent = it.year;
-  glass.innerHTML = ''; const on = el('div', 'on'); on.append(card(it), actions(it)); glass.append(on); if (!quiet) { const c = $(`[data-id=${it.id}]`, carts); carts.scrollTo({ left: c.offsetLeft - (carts.clientWidth - c.offsetWidth) / 2, behavior: calm }); bring(deck); }
+  glass.innerHTML = ''; const on = el('div', d ? 'leaf' : 'leaf on'); on.append(card(it), actions(it)); glass.append(on, pager(O.projects, (k, d) => plug(O.projects[k], false, d)).set(O.projects.indexOf(it))); slideIn(on, d); if (!quiet) { const c = $(`[data-id=${it.id}]`, carts); carts.scrollTo({ left: c.offsetLeft - (carts.clientWidth - c.offsetWidth) / 2, behavior: calm }); d ? topOf(tv) : bring(deck); }
 }
-plug(O.projects[0], true);
+plug(O.projects[0], true); swipe(glass, O.projects, () => inTV, (id, d) => plug(O.projects.find(p => p.id === id), false, d));
 
 /* ---------- extracurriculars: event passes on straps. Turn one over ---------- */
 const passes = $('#extracurriculars').appendChild(el('div', 'passes'));
@@ -82,10 +111,13 @@ O.extracurriculars.forEach(it => {
   const p = el('div', 'pass'), inner = el('div', 'inner'), f = el('div', 'side f'), k = el('div', 'side k'); p.id = 'pass-' + it.id; inner.append(f, k); p.append(el('span', 'strap'), inner);
   const art = el('span', 'art'); art.append(logo(it, true)); f.append(art, el('h3', '', esc(it.title || it.name)), el('p', 'r', it.role), el('p', 'dim', when(it)), btn(0, 'turn over', () => flip(p, true)));
   k.append(el('h3', '', esc(it.title || it.name)), ...(it.line ? [el('p', 'white', it.line)] : []), el('ul', 'did', it.made.map(([a, t, d]) => `<li><canvas class="sym" data-art="${a}"></canvas><p><b class="white">${t}</b><br>${d}</p></li>`).join('')), actions(it, btn(0, 'turn back', () => flip(p, false))));
-  $$('.sym', k).forEach(c => drawGrid(c, iconGrid(c.dataset.art), false, 8)); inner.onclick = e => { if (!e.target.closest('a,button') && !getSelection().toString()) flip(p, !p.classList.contains('over')); }; k.inert = true; passes.append(p);
+  $$('.sym', k).forEach(c => drawGrid(c, iconGrid(c.dataset.art), false, 8)); inner.onclick = e => { if (!e.target.closest('a,button') && !getSelection().toString()) flip(p, !p.classList.contains('over')); }; k.inert = true; passes.append(el('div', 'slot')); passes.lastChild.append(p); // the slot stays still while the pass swings, so the row knows where to stop
 });
+const slot = k => passes.children[k].offsetLeft - (passes.clientWidth - passes.children[k].offsetWidth) / 2; // on a phone the passes are a row you swipe
+const passNav = $('#extracurriculars').appendChild(pager(O.extracurriculars, k => passes.scrollTo({ left: slot(k), behavior: calm }))).set(0);
+passes.addEventListener('scroll', () => { const mid = passes.scrollLeft + passes.clientWidth / 2, k = [...passes.children].findIndex(c => c.offsetLeft + c.offsetWidth > mid); if (k >= 0 && k !== passNav.at) passNav.set(k); }, { passive: true });
 function flip(p, over) { p.classList.toggle('over', over); $('.f', p).inert = over; $('.k', p).inert = !over; bring(p); }
-function showPass(id) { const p = $('#pass-' + id); flip(p, true); }
+function showPass(id) { const p = $('#pass-' + id); passes.scrollTo({ left: slot([...passes.children].indexOf(p.parentNode)) }); flip(p, true); }
 
 /* ---------- awards: the game first, the cabinet if you skip it or finish it ---------- */
 const show = $('#awards').appendChild(el('div', 'show')), all = O.awards.filter(a => !a.notInGame).length;
@@ -94,7 +126,7 @@ function stage(playing, msg) { // playing: the game. Otherwise the cabinet
   document.documentElement.classList.remove('playing'); if (playing && game) return; show.innerHTML = ''; game = null; show.classList.toggle('cab', !playing);
   if (playing) {
     const box = el('div', 'screen', `<div class="bar"><span>${ic(0xf11b)} spacecrew</span><button type="button"></button></div>`), out = $('button', box); out.textContent = 'skip to the awards';
-    game = el('iframe'); game.title = 'Spacecrew, a space shooter'; game.allow = 'autoplay'; game.src = 'game/index.html?web&v=7#' + THEME; box.append(game); show.append(box);
+    game = el('iframe'); game.title = 'Spacecrew, a space shooter'; game.allow = 'autoplay'; game.src = 'game/index.html?web&v=8#' + THEME; box.append(game); show.append(box);
     out.onclick = () => game?.contentWindow.postMessage({ quit: 1 }, '*'); return;
   }
   const again = btn(0xf11b, msg ? 'play again' : 'play the game', () => stage(true)), note = el('div', 'note'); if (msg) note.append(el('p', 'white', msg)); note.append(again); show.append(note);

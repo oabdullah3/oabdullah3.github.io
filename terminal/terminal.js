@@ -11,9 +11,9 @@ const DIRS = {
   projects:  { icon: 0xf121, d: 'things I built and put on GitHub', items: O.projects },
   extracurriculars: { icon: 0xf0c0, d: 'a society, school talks, a robotics club and an olympiad', items: O.extracurriculars }
 };
-const PAGES = { // top: reached from the header or the prompt, so left out of the main menu
+const PAGES = { // top: reached from another page or the prompt, so left out of the main menu
   awards:  { icon: 0xf091, d: 'scholarships, awards and certificates' },
-  about:   { icon: 0xf007, d: 'football, books, mountains', top: true },
+  about:   { icon: 0xf007, d: 'who I am, and how to reach me', top: true },
   contact: { icon: 0xf0e0, d: 'email, LinkedIn, GitHub', top: true },
   theme:   { icon: 0xf0e7, d: 'repaint this terminal, six ways', top: true }
 };
@@ -84,6 +84,7 @@ const upItem = from => ({ icon: 0xf060, n: 'back', d: from ? 'to ' + from : 'to 
 
 function homeMenu(out) {
   openMenu(out, [
+    { icon: PAGES.about.icon, n: 'about', d: PAGES.about.d, go: goto('about') },
     ...Object.entries(DIRS).map(([n, v]) => ({ icon: v.icon, n, d: v.d, go: goto('cd ' + n) })),
     ...Object.entries(PAGES).filter(([, v]) => !v.top).map(([n, v]) => ({ icon: v.icon, n, d: v.d, go: goto(n) }))
   ], 'Main menu');
@@ -110,7 +111,7 @@ function showItem(out, dir, it) {
 /* ---------- the game, on a screen inside the terminal ---------- */
 function openGame(out) {
   const box = el('div', 'screen', `<div class="bar"><span>${ic(0xf11b)} spacecrew</span><button type="button">${matchMedia('(pointer: coarse)').matches ? '' : '<kbd>esc</kbd> '}exit</button></div>`), frame = el('iframe');
-  frame.title = 'Spacecrew, a space shooter'; frame.allow = 'autoplay'; frame.src = 'game/index.html?v=7#' + S.theme; frame.onload = () => frame.focus({ preventScroll: true });
+  frame.title = 'Spacecrew, a space shooter'; frame.allow = 'autoplay'; frame.src = 'game/index.html?v=8#' + S.theme; frame.onload = () => frame.focus({ preventScroll: true });
   box.append(frame); out.append(box); out.parentNode.classList.add('play'); document.documentElement.classList.add('playing'); live.style.display = 'none'; document.activeElement?.blur();
   S.game = { out, box, frame }; box.querySelector('button').onclick = quitGame;
 }
@@ -128,6 +129,10 @@ addEventListener('message', e => {
 function setTheme(n) { S.theme = n; applyTheme(n); drawBanner($('#banner'), performance.now()); document.querySelectorAll('.dis canvas').forEach(drawEdge); document.querySelectorAll('.paint').forEach(b => { b.innerHTML = paintLabel(O.themes[n]); }); }
 
 /* ---------- commands ---------- */
+const reach = () => [
+  { icon: 0xf0e0, n: 'email', d: O.links.email.replace('mailto:', ''), keep: true, go: () => { location.href = O.links.email; } },
+  { icon: 0xf08c, n: 'linkedin', d: 'mohammad-omer-bin-abdullah', keep: true, go: visit(O.links.linkedin) },
+  { icon: 0xf09b, n: 'github', d: 'oabdullah3', keep: true, go: visit(O.links.github) }];
 const CMDS = {
   help: out => { S.path = []; out.append(el('p', '', 'Pick something. Everything here also works as a typed command.')); homeMenu(out); },
   ls: out => {
@@ -157,12 +162,9 @@ const CMDS = {
   },
   about: out => {
     out.append(aboutCard(true));
-    openMenu(out, [{ icon: 0xf0e0, n: 'contact', d: 'say hello', go: () => { S.from = 'about'; run('contact'); } }, { icon: 0xf019, n: 'download cv', d: 'one page, PDF', keep: true, go: getCV }, upItem()], 'What next');
+    openMenu(out, [...reach(), { icon: 0xf019, n: 'download cv', d: 'one page, PDF', keep: true, go: getCV }, upItem()], 'What next');
   },
-  contact: out => { const from = S.from; S.from = null; openMenu(out, [
-    { icon: 0xf0e0, n: 'email', d: O.links.email.replace('mailto:', ''), keep: true, go: () => { location.href = O.links.email; } },
-    { icon: 0xf08c, n: 'linkedin', d: 'mohammad-omer-bin-abdullah', keep: true, go: visit(O.links.linkedin) },
-    { icon: 0xf09b, n: 'github', d: 'oabdullah3', keep: true, go: visit(O.links.github) }, upItem(from)], 'Contact'); },
+  contact: out => openMenu(out, [...reach(), upItem()], 'Contact'),
   theme: (out, a) => {
     if (a && O.themes[a]) { setTheme(a); out.append(el('p', '', `${sw(O.themes[a])} now wearing <b>${a}</b>`)); return showPrompt('theme'); }
     if (a) return fail(out, `theme: no theme called ${esc(a)}. There are six: ${Object.keys(O.themes).join(', ')}`, 'theme');

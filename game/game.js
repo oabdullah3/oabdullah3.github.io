@@ -81,20 +81,25 @@ function style(dt) {
 }
 
 /* ---------- the ship ---------- */
+function assist(a) { // a thumb is not that precise: a shot that would only just miss goes to the enemy
+  let best = null, off = .3; for (const e of foes) { const d = Math.atan2(me.x - e.x, e.y - me.y) - a, w = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); if (w < off && Math.hypot(e.x - me.x, e.y - me.y) < 14 && onScreen(e) && clear(me, e)) { off = w; best = e; } }
+  return best ? Math.atan2(me.x - best.x, best.y - me.y) : a;
+}
 const spread = () => (Math.random() * 2 - 1) * L.player.spread * Math.PI / 180;
 function fire(x, y, a, speed, mine) { a += spread(); shots.push({ x, y, a, vx: -Math.sin(a) * speed, vy: Math.cos(a) * speed, mine, t: mine ? 1.4 : 9 }); }
 const dust = (x, y, n, col, v = 9, life = .3, s = 1) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, k = v * (.3 + Math.random() * .7); fx.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k, t: 0, life: life * (.6 + Math.random() * .6), col, s }); } };
 function player(dt) {
   let mx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), my = (keys.u ? 1 : 0) - (keys.d ? 1 : 0), m = Math.hypot(mx, my); if (m) { mx /= m; my /= m; }
-  const a = sticks.move, b = sticks.aim; if (a) { const d = Math.hypot(a.dx, a.dy), k = Math.min(1, d / 48) / (d || 1); mx = a.dx * k; my = -a.dy * k; }
+  const a = sticks.move; if (a) { const d = Math.hypot(a.dx, a.dy), k = Math.min(1, d / 48) / (d || 1); mx = a.dx * k; my = -a.dy * k; }
   m = Math.hypot(mx, my); const top = L.player.speed * 1.08, k = 1 - Math.exp(-dt * (m > .1 ? 7.5 : 2.8)); // quick to answer, slow to stop
   me.vx += (mx * top - me.vx) * k; me.vy += (my * top - me.vy) * k;
   if (keys.b && m > .1 && T - me.boost > 1.2) { me.boost = T; me.vx = mx / m * 27; me.vy = my / m * 27; dust(me.x, me.y, 14, HOT, 7, .4, 1.4); }
   for (let i = 0; i < 2; i++) { me.x += me.vx * dt / 2; me.y += me.vy * dt / 2; slide(me, .62); }
   if (m > .1 && Math.random() < dt * 60) fx.push({ x: me.x - me.vx * .055 + (Math.random() - .5) * .3, y: me.y - me.vy * .055 + (Math.random() - .5) * .3, vx: -mx * 5 + (Math.random() - .5) * 2, vy: -my * 5 + (Math.random() - .5) * 2, t: 0, life: .28, col: T - me.boost < .3 ? '#ffffff' : Math.random() < .5 ? HOT : P.text, s: T - me.boost < .3 ? 1.7 : 1.1 });
-  const pointing = b && Math.hypot(b.dx, b.dy) > 8, at = [cam.x + (mouse.x * DPR - W / 2) / S, cam.y - (mouse.y * DPR - H / 2) / S], shoot = keys.f || mouse.down || pointing; let want = null;
-  if (pointing) want = Math.atan2(-b.dx, -b.dy); else if (byMouse()) want = Math.atan2(me.x - at[0], at[1] - me.y);
+  const at = [cam.x + (mouse.x * DPR - W / 2) / S, cam.y - (mouse.y * DPR - H / 2) / S], shoot = keys.f || mouse.down || !!sticks.fire; let want = null;
+  if (byMouse()) want = Math.atan2(me.x - at[0], at[1] - me.y);
   else if (lock) want = Math.atan2(me.x - lock.x, lock.y - me.y); else if (m > .1) want = Math.atan2(-mx, my); // keyboard only: it aims for you
+  if (sticks.fire) want = assist(want ?? me.a);
   if (want !== null) me.a += Math.atan2(Math.sin(want - me.a), Math.cos(want - me.a)) * (1 - Math.exp(-dt * 26));
   if (shoot && T - me.last > L.player.fireRate) { me.last = T; const A = want ?? me.a; fire(me.x - Math.sin(A) * .8, me.y + Math.cos(A) * .8, A, L.player.shotSpeed, true); me.vx += Math.sin(A) * .5; me.vy -= Math.cos(A) * .5; sfx('PlayerFire'); }
 }
@@ -158,6 +163,14 @@ function guide() { // a small arrow at the edge towards the closest thing left t
   const o = [...loot, ...foes].sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y))[0]; if (!o || onScreen(o, -.5)) return;
   const dx = o.x - cam.x, dy = -(o.y - cam.y), k = Math.min((W / 2 - 34 * DPR) / Math.abs(dx || 1e-6), (H / 2 - 62 * DPR) / Math.abs(dy || 1e-6)), u = 3 * DPR; g.save(); g.translate(W / 2 + dx * k, H / 2 + dy * k); g.rotate(Math.atan2(dy, dx)); g.fillStyle = o.award && o.hp === undefined ? HOT : P.pop; for (let i = 0; i < 5; i++) g.fillRect((i - 2) * u, -(4 - i) * u, u, (9 - 2 * i) * u); g.restore();
 }
+function thumbs() { // a stick under the left thumb and a button under the right one. The whole right half counts as the button
+  const s = sticks.move, x = (s ? s.x : Math.max(74, innerWidth * .18)) * DPR, y = (s ? s.y : innerHeight - 84) * DPR, far = s ? Math.max(1, Math.hypot(s.dx, s.dy) / 48) : 1, disc = (x, y, r) => { g.beginPath(); g.arc(x, y, r * DPR, 0, 7); };
+  g.globalAlpha = s ? .85 : .5; g.strokeStyle = P.text; g.lineWidth = 3 * DPR; disc(x, y, 48); g.stroke(); g.fillStyle = P.pop; disc(x + (s ? s.dx / far : 0) * DPR, y + (s ? s.dy / far : 0) * DPR, 20); g.fill();
+  const on = !!sticks.fire, bx = (innerWidth - Math.max(74, innerWidth * .18)) * DPR, by = (innerHeight - 84 + (on ? 4 : 0)) * DPR, u = 4 * DPR;
+  g.globalAlpha = on ? 1 : .8; if (!on) { g.fillStyle = P.b; disc(bx, by + 6 * DPR, 42); g.fill(); } g.fillStyle = on ? '#fff' : HOT; disc(bx, by, 42); g.fill();
+  g.fillStyle = on ? HOT : P.bg; for (const [i, up] of [[-3, 0], [0, -2], [3, 0]]) { g.fillRect(bx + (i - .5) * u, by + (up - 2.5) * u, u, u); g.fillRect(bx + (i - 1) * u, by + (up - 1.5) * u, u * 2, u * 5); } // three shots
+  g.globalAlpha = 1;
+}
 function draw() {
   g.imageSmoothingEnabled = false; g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
   const j = shake && !REDUCED ? shake * .8 : 0, jx = (Math.random() - .5) * j, jy = (Math.random() - .5) * j; cam.x += jx; cam.y += jy;
@@ -174,15 +187,15 @@ function draw() {
   for (const f of flying) { const s = $('#tray').children[f.i].getBoundingClientRect(), e = f.t * f.t * (3 - 2 * f.t), x = f.x + ((s.left + s.width / 2) * DPR - f.x) * e, y = f.y + ((s.top + s.height / 2) * DPR - f.y) * e - Math.sin(f.t * Math.PI) * 40 * DPR, r = S * .95 + (s.width / 2 * DPR - S * .95) * e; g.drawImage(f.art, x - r, y - r, r * 2, r * 2); }
   if (lock && !me.dead && lock.hp > 0 && mode === 'play') { const x = X(lock.x), y = Y(lock.y), u = 3 * DPR, r = S * (1.15 + (REDUCED ? 0 : Math.sin(T * 7) * .06)); g.fillStyle = keys.f ? HOT : '#fff'; for (const a of [-1, 1]) for (const b of [-1, 1]) { g.fillRect(x + a * r - (a > 0 ? 4 * u : 0), y + b * r - (b > 0 ? u : 0), 4 * u, u); g.fillRect(x + a * r - (a > 0 ? u : 0), y + b * r - (b > 0 ? 4 * u : 0), u, 4 * u); } }
   if (byMouse() && mode === 'play') { const x = mouse.x * DPR, y = mouse.y * DPR, u = 2 * DPR, busy = T - me.last < .1; g.fillStyle = busy ? HOT : '#fff'; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.fillRect(x + a * 5.5 * u - (a ? 2 * u : u / 2), y + b * 5.5 * u - (b ? 2 * u : u / 2), a ? 4 * u : u, b ? 4 * u : u); g.fillRect(x - u / 2, y - u / 2, u, u); }
-  if (TOUCH && mode === 'play') for (const [k, x] of [['move', .18], ['aim', .82]]) { const s = sticks[k], bx = s ? s.x : innerWidth * x, by = s ? s.y : innerHeight - 78; g.globalAlpha = s ? .85 : .4; g.strokeStyle = P.text; g.lineWidth = 3 * DPR; g.beginPath(); g.arc(bx * DPR, by * DPR, 48 * DPR, 0, 7); g.stroke(); const m = s ? Math.max(1, Math.hypot(s.dx, s.dy) / 48) : 1; g.fillStyle = k === 'aim' ? HOT : P.pop; g.beginPath(); g.arc((bx + (s ? s.dx / m : 0)) * DPR, (by + (s ? s.dy / m : 0)) * DPR, 20 * DPR, 0, 7); g.fill(); g.globalAlpha = 1; }
+  if (TOUCH && mode === 'play') thumbs();
 }
 
 /* ---------- start, pause, leave ---------- */
 function hull() { $('#hull').innerHTML = Array.from({ length: HULL }, (_, i) => `<span class="${i < me.hull ? '' : 'out'}">\uf004</span>`).join(''); $('#hull').setAttribute('aria-label', `${me.hull} of ${HULL} hits left`); }
-const HOW = TOUCH ? [['left thumb', 'move'], ['right thumb', 'aim and shoot']] : [['WASD', 'or arrows to move'], ['mouse', 'aim, hold to shoot'], ['shift', 'boost'], ['P', 'pause'], ['M', 'sound'], ['esc', 'exit']];
+const HOW = TOUCH ? [['left thumb', 'fly and aim'], ['right thumb', 'hold to shoot']] : [['WASD', 'or arrows to move'], ['mouse', 'aim, hold to shoot'], ['shift', 'boost'], ['P', 'pause'], ['M', 'sound'], ['esc', 'exit']];
 const howHTML = `<dl>${HOW.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${TOUCH ? '' : '<p class="pad"><b>On a touchpad?</b> Just hold <b>space</b>, the ship aims for you.</p>'}`;
 function card(kind) {
-  mode = kind; for (const k in keys) keys[k] = false; mouse.down = false; delete sticks.move; delete sticks.aim; cv.classList.remove('play'); music(false);
+  mode = kind; for (const k in keys) keys[k] = false; mouse.down = false; delete sticks.move; delete sticks.fire; cv.classList.remove('play'); music(false);
   $('#title').hidden = kind !== 'intro'; $('#text').innerHTML = kind === 'intro'
     ? `<p>I made this game in Unity in 2022. This is its second level, now flying ${WEB ? 'on my website' : 'inside my terminal'}.</p><p><b>Ten enemies each carry one of my awards.</b> Shoot them down and grab the coins. The eleventh is waiting at the alien station.</p><p>You can take three hits, and every coin repairs one. After that, ${WEB ? 'it’s game over' : 'the session ends'}.</p>${howHTML}`
     : `<p><b>Paused</b></p><p>${got.size} of ${AWARDS.length} awards collected.</p>${howHTML}`;
@@ -203,13 +216,13 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) keys[k] = false; if (e.code.startsWith('Arrow')) keys.arrow = false; }); addEventListener('blur', () => { if (mode === 'play' && !ending) card('pause'); });
 cv.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('wheel', e => { if (mode === 'play') e.preventDefault(); }, { passive: false }); // no swipe back or pinch zoom in the middle of a fight
-cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { if (mouse.used) mouse.moved = Math.min(120, mouse.moved + Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y)); mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = true; mouse.t = T; } else for (const k of ['move', 'aim']) if (sticks[k]?.id === e.pointerId) { sticks[k].dx = e.clientX - sticks[k].x; sticks[k].dy = e.clientY - sticks[k].y; } });
-cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = mouse.down = true; } else { const k = e.clientX < innerWidth / 2 ? 'move' : 'aim'; if (!sticks[k]) sticks[k] = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; } cv.setPointerCapture(e.pointerId); });
-const lift = e => { if (e.pointerType === 'mouse') mouse.down = false; for (const k of ['move', 'aim']) if (sticks[k]?.id === e.pointerId) delete sticks[k]; }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { if (mouse.used) mouse.moved = Math.min(120, mouse.moved + Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y)); mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = true; mouse.t = T; } else if (sticks.move?.id === e.pointerId) { sticks.move.dx = e.clientX - sticks.move.x; sticks.move.dy = e.clientY - sticks.move.y; } });
+cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = mouse.down = true; } else { const k = e.clientX < innerWidth / 2 ? 'move' : 'fire'; if (!sticks[k]) sticks[k] = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; } cv.setPointerCapture(e.pointerId); });
+const lift = e => { if (e.pointerType === 'mouse') mouse.down = false; for (const k of ['move', 'fire']) if (sticks[k]?.id === e.pointerId) delete sticks[k]; }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
 addEventListener('message', e => { if (e.source === parent && e.data.quit) leave(ending || 'quit'); if (e.source === parent && e.data.theme) theme(e.data.theme); });
 let seen = true; new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(cv); // scrolled out of view: stop drawing
 
 let last = 0; const frame = t => { const dt = Math.min(.04, (t - last) / 1000 || 0); last = t; if (mode === 'play') step(dt); else if (mode === 'intro' && !REDUCED) cam.x = me.x + Math.sin(t / 4000) * 2; if (mode === 'end') return; if (seen) draw(); requestAnimationFrame(frame); };
 ready.then(() => { theme(location.hash.slice(1)); card('intro'); requestAnimationFrame(frame); });
-window.__game = { me, got, step, keys, mouse, cam, solid, draw, play, get foes() { return foes; }, get loot() { return loot; }, get mode() { return mode; }, get auto() { return auto; }, get lock() { return lock; }, get ending() { return ending; }, get S() { return S / DPR; } };
+window.__game = { me, got, sticks, step, keys, mouse, cam, solid, draw, play, get foes() { return foes; }, get loot() { return loot; }, get mode() { return mode; }, get auto() { return auto; }, get lock() { return lock; }, get ending() { return ending; }, get S() { return S / DPR; } };
 })();
