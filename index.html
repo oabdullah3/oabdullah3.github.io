@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome, I'm Omer Abdullah</title>
+<meta name="description" content="Omer Abdullah's portfolio. Look around in a terminal, or on a normal website.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath fill=%27%23E95420%27 d=%27M4 2h6l5 6-5 6H4zM1 3h2v2H1zM0 7h3v2H0zM1 11h2v2H1z%27/%3E%3C/svg%3E">
+<script src="shared/data.js?v=17"></script>
+<script src="shared/boot.js?v=1"></script>
+<link rel="stylesheet" href="terminal/terminal.css?v=19">
+<link rel="stylesheet" href="landing/landing.css?v=1">
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<main id="hello">
+  <nav id="top" aria-label="Theme"></nav>
+  <h1><canvas id="welcome" role="img" aria-label="Welcome"></canvas></h1>
+  <p class="white">I’m Omer, and this is my portfolio.</p>
+  <p>How would you like to look around?</p>
+  <div id="doors">
+    <a class="door" href="cli.html" data-word="TERMINAL"><canvas width="432" height="252" aria-hidden="true"></canvas><b>Terminal</b><span>Type commands, or click your way through the menus.</span></a>
+    <a class="door" href="site.html" data-word="WEBSITE"><canvas width="432" height="252" aria-hidden="true"></canvas><b>Website</b><span>Scroll and click, like any other site.</span></a>
+  </div>
+  <p id="hint"></p>
+</main>
+<script src="terminal/art.js?v=13"></script>
+<script src="shared/space.js?v=1"></script>
+<script src="shared/common.js?v=4"></script>
+<script src="landing/landing.js?v=1"></script>
+<script src="shared/warp.js?v=1"></script>
+</body>
+</html>

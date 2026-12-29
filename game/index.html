@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spacecrew, by Omer Abdullah</title>
+<meta name="description" content="Level 2 of Spacecrew, a Unity game Omer Abdullah made in 2022, playable inside his terminal.">
+<script>if (parent === window) location.replace('../cli.html#game')</script>
+<script src="../shared/data.js?v=17"></script>
+<script src="../shared/boot.js?v=1"></script>
+<link rel="stylesheet" href="game.css?v=7">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Spacecrew, a space shooter. Every award in it is also listed by the awards command."></canvas>
+
+<div id="hud" hidden>
+  <p id="hull" role="img"></p>
+  <ul id="tray" aria-hidden="true"></ul>
+</div>
+<div id="found" role="status"></div>
+
+<main id="card">
+  <canvas id="title" role="img" aria-label="Spacecrew"></canvas>
+  <div id="text"></div>
+  <div class="row"><button type="button" id="ok"></button><button type="button" id="quit"></button></div>
+</main>
+
+<script src="../terminal/art.js?v=13"></script>
+<script src="../shared/space.js?v=1"></script>
+<script src="level2.js?v=2"></script>
+<script src="game.js?v=7"></script>
+</body>
+</html>
